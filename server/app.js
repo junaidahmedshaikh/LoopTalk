@@ -5,6 +5,7 @@ const socketio = require("socket.io");
 const authRoute = require("./routes/authRoute");
 const userRoute = require("./routes/userRoute");
 const conversationRoute = require("./routes/conversationRoute");
+const messageRoute = require("./routes/messageRoute");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const app = express();
@@ -17,6 +18,8 @@ const io = socketio(server, {
 });
 
 // Socket.IO logic
+const { setupSocketHandlers } = require("./socketHandlers");
+setupSocketHandlers(io);
 
 // --- Middlewares ---
 app.use(
@@ -33,6 +36,7 @@ app.use(cookieParser());
 app.use("/", authRoute);
 app.use("/user", userRoute);
 app.use("/", conversationRoute);
+app.use("/messages", messageRoute);
 
 // --- Connect to DB and start server ---
 (async () => {

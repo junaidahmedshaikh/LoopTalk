@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Menu, Search, LogOut } from "lucide-react";
 import ThemeToggle from "../components/theme-toggle";
-import { sampleUsers, sampleMessagesFor } from "../components/mock-data";
 import { useNavigate } from "react-router-dom";
 import { BASE_URL } from "../utils/constant";
-import { useSelector } from "react-redux";
-import ChatWindow from "../components/ChatWindow";
+import { useSelector, useDispatch } from "react-redux";
+import { clearUser } from "../utils/userSlice";
+import EnhancedChatWindow from "../components/EnhancedChatWindow";
+import NotificationCenter from "../components/NotificationCenter";
 
 export default function ChatPage() {
   // const [filteredUsers, setFilteredUsers] = useState([]);
@@ -15,117 +16,139 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [selectedUserId, setSelectedUserId] = useState("u_amy");
-  const [input, setInput] = useState("");
-  const [otherTyping, setOtherTyping] = useState(false);
-  const [messages, setMessages] = useState(() =>
-    sampleMessagesFor(selectedUserId)
-  );
-  const endRef = useRef(null);
+  const [selectedUserId, setSelectedUserId] = useState(null);
+  // const [input, setInput] = useState("");
+  // const [otherTyping, setOtherTyping] = useState(false);
+  // const [messages, setMessages] = useState([]); // Not needed, handled by Socket.IO
+  // const endRef = useRef(null); // Not needed anymore, handled in EnhancedChatWindow
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const user = useSelector((state) => state.user);
-  const selectedUser = useMemo(
-    () => sampleUsers.find((u) => u.id === selectedUserId),
-    [selectedUserId]
-  );
-  useEffect(() => {
-    if (!user) {
-      navigate("/login");
-    }
-  }, [user, navigate]);
-  useEffect(() => {
-    setMessages(sampleMessagesFor(selectedUserId));
-  }, [selectedUserId]);
+  const selectedUser = useMemo(() => {
+    const user = users.find((u) => u._id === selectedUserId);
+    console.log(
+      "Selected user:",
+      user,
+      "SelectedUserId:",
+      selectedUserId,
+      "Users:",
+      users
+    );
+    return user;
+  }, [selectedUserId, users]);
+  // Authentication is now handled globally in main.jsx
+  // Messages are now handled by Socket.IO in EnhancedChatWindow
 
-  // Scroll to bottom smoothly on new messages
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+  // Scroll to bottom is now handled in EnhancedChatWindow
 
   // Simulate "User is typing..." when you start typing
-  useEffect(() => {
-    if (!input) return;
-    setOtherTyping(true);
-    const t = setTimeout(() => setOtherTyping(false), 1000);
-    return () => clearTimeout(t);
-  }, [input]);
+  // useEffect(() => {
+  //   if (!input) return;
+  //   setOtherTyping(true);
+  //   const t = setTimeout(() => setOtherTyping(false), 1000);
+  //   return () => clearTimeout(t);
+  // }, [input]);
 
   useEffect(() => {
-    if (!selectedUserId) return;
+    if (!user) {
+      console.log("Chat.jsx - No user, skipping fetchUsers");
+      return;
+    }
+
+    console.log(
+      "Chat.jsx - User exists, fetching conversations for:",
+      user.username
+    );
+    console.log("Chat.jsx - Current cookies:", document.cookie);
 
     const fetchUsers = async () => {
       setLoading(true);
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_BACKEND_URL}/conversations?userId`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            credentials: "include",
-          }
+        console.log(
+          "Chat.jsx - Making request to:",
+          `${BASE_URL}/conversations`
         );
+        const res = await fetch(`${BASE_URL}/conversations`, {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
+
+        console.log("Chat.jsx - Response status:", res.status);
+        console.log("Chat.jsx - Response headers:", res.headers);
+
+        if (!res.ok) {
+          throw new Error(`HTTP error! status: ${res.status}`);
+        }
+
         const users = await res.json();
-        // console.log(users.data);
-        setUsers(users.data);
+        console.log("Chat.jsx - API Response:", users);
+        setUsers(users.data || []);
       } catch (err) {
-        console.error("Error fetching users:", err);
+        console.error("Chat.jsx - Error fetching users:", err);
+        setUsers([]); // Ensure users is always an array even on error
       } finally {
         setLoading(false);
       }
     };
 
     fetchUsers();
-  }, [selectedUserId]);
+  }, [user]);
 
   const filteredUsers = useMemo(() => {
+    if (!users || !Array.isArray(users)) return [];
     const q = query.toLowerCase();
     return users.filter((u) => u.username.toLowerCase().includes(q));
   }, [query, users]);
 
-  const send = (e) => {
-    e?.preventDefault();
-    if (!input.trim()) return;
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `m_${Date.now()}`,
-        from: "me",
-        text: input.trim(),
-        time: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      },
-    ]);
-    setInput("");
-    // simulate reply
-    setTimeout(() => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `r_${Date.now()}`,
-          from: "other",
-          text: "Got it! 👍",
-          time: new Date().toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        },
-      ]);
-    }, 700);
-  };
+  // const send = (e) => {
+  //   e?.preventDefault();
+  //   if (!input.trim()) return;
+  //   setMessages((prev) => [
+  //     ...prev,
+  //     {
+  //       id: `m_${Date.now()}`,
+  //       from: "me",
+  //       text: input.trim(),
+  //       time: new Date().toLocaleTimeString([], {
+  //         hour: "2-digit",
+  //         minute: "2-digit",
+  //       }),
+  //     },
+  //   ]);
+  //   setInput("");
+  //   // simulate reply
+  //   setTimeout(() => {
+  //     setMessages((prev) => [
+  //       ...prev,
+  //       {
+  //         id: `r_${Date.now()}`,
+  //         from: "other",
+  //         text: "Got it! 👍",
+  //         time: new Date().toLocaleTimeString([], {
+  //           hour: "2-digit",
+  //           minute: "2-digit",
+  //         }),
+  //       },
+  //     ]);
+  //   }, 700);
+  // };
   const HandleSignOut = async () => {
     try {
       await fetch(`${BASE_URL}/logout`, {
         method: "POST",
         credentials: "include", // <-- important for cookies
       });
+      dispatch(clearUser()); // Clear user from Redux
       navigate("/login");
-      console.log("Logout");
+      console.log("Logout successful");
     } catch (error) {
       console.log("Error: ", error.message);
+      // Even if logout fails on server, clear local state
+      dispatch(clearUser());
+      navigate("/login");
     }
   };
 
@@ -214,52 +237,69 @@ export default function ChatPage() {
             aria-label="Users"
             className="space-y-1 overflow-auto h-[calc(100dvh-190px)] pr-1"
           >
-            {filteredUsers.map((u) => (
-              <button
-                key={u._id}
-                onClick={() => {
-                  setSelectedUserId(u._id);
-                  console.log("SelectedUserId: ", u._id);
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-800 transition ${
-                  selectedUserId === u._id ? "bg-gray-100 dark:bg-gray-800" : ""
-                }`}
-                title={`Chat with ${u.username}`}
-              >
-                <img
-                  src={u?.avatarUrl}
-                  alt={`${u.username} avatar`}
-                  className="h-9 w-9 rounded-full"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium truncate">{u.username}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                    {u.about}
-                  </p>
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  Loading...
                 </div>
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    u.online ? "bg-emerald-500" : "bg-gray-400"
+              </div>
+            ) : filteredUsers.length === 0 ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  Not found
+                </div>
+              </div>
+            ) : (
+              filteredUsers.map((u) => (
+                <button
+                  key={u._id}
+                  onClick={() => {
+                    setSelectedUserId(u._id);
+                    console.log("SelectedUserId: ", u._id);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-800 transition ${
+                    selectedUserId === u._id
+                      ? "bg-gray-100 dark:bg-gray-800"
+                      : ""
                   }`}
-                  aria-label={u.online ? "Online" : "Offline"}
-                  title={u.online ? "Online" : "Offline"}
-                />
-              </button>
-            ))}
+                  title={`Chat with ${u.username}`}
+                >
+                  <img
+                    src={u?.avatarUrl}
+                    alt={`${u.username} avatar`}
+                    className="h-9 w-9 rounded-full"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium truncate">{u.username}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                      {u.about}
+                    </p>
+                  </div>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      u.online ? "bg-emerald-500" : "bg-gray-400"
+                    }`}
+                    aria-label={u.online ? "Online" : "Offline"}
+                    title={u.online ? "Online" : "Offline"}
+                  />
+                </button>
+              ))
+            )}
           </nav>
         </aside>
 
         {/* Chat Window */}
-        <ChatWindow
+        <EnhancedChatWindow
           selectedUser={selectedUser}
-          messages={messages}
-          endRef={endRef}
-          send={send}
-          input={input}
-          setInput={setInput}
-          otherTyping={otherTyping}
+          onUserSelect={(user) => {
+            setSelectedUserId(user._id || user.id);
+            setSidebarOpen(false);
+          }}
         />
+
+        {/* Notification Center */}
+        <NotificationCenter />
       </div>
     </div>
   );

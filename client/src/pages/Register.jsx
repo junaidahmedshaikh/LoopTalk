@@ -5,6 +5,8 @@ import { UserPlus, Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { BASE_URL } from "../utils/constant";
 import ThemeToggle from "../components/theme-toggle";
+import { setUser } from "../utils/userSlice";
+import { useDispatch } from "react-redux";
 
 export default function RegisterPage() {
   const [userDetail, setUserDetail] = useState({
@@ -15,6 +17,7 @@ export default function RegisterPage() {
   });
   const [show, setShow] = useState(false);
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const handleRegistration = async (e) => {
     e.preventDefault();
@@ -29,10 +32,21 @@ export default function RegisterPage() {
       });
 
       if (!result.ok) throw new Error("Registration Failed");
-      console.log("Register user successfully");
-      navigate("/");
+
+      const data = await result.json();
+      console.log("Register user successfully:", data);
+
+      if (data.message === "User registered successfully" && data.data) {
+        dispatch(setUser(data.data));
+        navigate("/");
+      } else {
+        console.log("Registration response:", data);
+        alert("Registration successful! Please login.");
+        navigate("/login");
+      }
     } catch (error) {
       console.log("Error: ", error.message);
+      alert("Registration failed. Please try again.");
     }
   };
 

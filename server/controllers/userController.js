@@ -9,17 +9,53 @@ const registerUser = async (req, res) => {
   try {
     const { username, email, password, avatarUrl } = req.body;
     const normalizedEmail = email.trim().toLowerCase();
+
+    // Check if user already exists
+    const existingUser = await getDB()
+      .collection(COLLECTION_NAME)
+      .findOne({ email: normalizedEmail });
+
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists with this email",
+      });
+    }
+
     let passwordHash = await bcrypt.hash(password, 10);
-    const user = await getDB().collection(COLLECTION_NAME).insertOne({
-      username,
-      email: normalizedEmail,
-      passwordHash,
-      avatarUrl,
-      createdAt: new Date(),
+    const result = await getDB()
+      .collection(COLLECTION_NAME)
+      .insertOne({
+        username,
+        email: normalizedEmail,
+        passwordHash,
+        avatarUrl: avatarUrl || "/default-avatar.png",
+        createdAt: new Date(),
+      });
+
+    // Create JWT token for auto-login after registration
+    const jwtToken = jwt.sign(
+      { id: result.insertedId },
+      process.env.JWT_SECRET_KEY
+    );
+    res.cookie("token", jwtToken, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
     });
-    res.json({ success: true, data: user });
+
+    res.json({
+      success: true,
+      message: "User registered successfully",
+      data: {
+        _id: result.insertedId,
+        username,
+        avatarUrl: avatarUrl || "/default-avatar.png",
+      },
+    });
   } catch (error) {
-    res.json({ success: false, message: error.message });
+    console.error("Registration error:", error);
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 // Login (authenticate + JWT)

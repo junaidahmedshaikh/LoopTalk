@@ -1,68 +1,49 @@
-import { useState, useRef, useMemo } from "react";
-import { sampleUsers, sampleMessagesFor } from "./mock-data";
+import { useEffect } from "react";
 import MessageBubble from "./MessageBubble";
 import { Smile, Paperclip, Send } from "lucide-react";
-import { useEffect } from "react";
 import { BASE_URL } from "../utils/constant";
-const ChatWindow = ({ selectedUserById, otherTyping }) => {
-  const [selectedUserId, setSelectedUserId] = useState(selectedUserById);
-  const [input, setInput] = useState("");
-  const [messages, setMessages] = useState(() =>
-    sampleMessagesFor(selectedUserId)
-  );
-  const endRef = useRef(null);
-  const selectedUser = useMemo(
-    () => sampleUsers.find((u) => u._id === selectedUserId),
-    [selectedUserId]
-  );
+const ChatWindow = ({
+  selectedUser,
+  messages,
+  endRef,
+  send,
+  input,
+  setInput,
+  otherTyping,
+}) => {
+  // Fetch user data when selectedUser changes
   useEffect(() => {
-    try {
-      const fetchUser = async () => {
-        const raw = await fetch(`${BASE_URL}`);
-        const user = await raw.json();
-        console.log("user: ", selectedUserById);
-      };
-      fetchUser();
-    } catch (error) {
-      console.log("Error: ", error.messages);
-    }
-  }, [selectedUserId]);
+    if (!selectedUser?.id) return;
 
-  const send = (e) => {
-    e?.preventDefault();
-    if (!input.trim()) return;
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `m_${Date.now()}`,
-        from: "me",
-        text: input.trim(),
-        time: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      },
-    ]);
-    setInput("");
-    // simulate reply
-    setTimeout(() => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `r_${Date.now()}`,
-          from: "other",
-          text: "Got it! 👍",
-          time: new Date().toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        },
-      ]);
-    }, 700);
-  };
+    const fetchUser = async () => {
+      try {
+        console.log("selectedUser: ", selectedUser.id);
+        const raw = await fetch(
+          `${BASE_URL}/conversations/${selectedUser.id}`,
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            credentials: "include",
+          }
+        );
+
+        if (raw.ok) {
+          const user = await raw.json();
+          console.log("user: ", user);
+        }
+      } catch (error) {
+        console.log("Error: ", error.message);
+      }
+    };
+    fetchUser();
+  }, [selectedUser?.id]);
   const handleSubmit = (e) => {
     e?.preventDefault();
-    console.log("Submit");
+    if (send) {
+      send(e);
+    }
   };
   return (
     <>
@@ -71,17 +52,19 @@ const ChatWindow = ({ selectedUserById, otherTyping }) => {
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-950/70 backdrop-blur px-4 py-3">
           <div className="flex items-center gap-3">
             <img
-              src="/user-avatar.png"
-              alt={`${selectedUser?.name || "User"} avatar`}
+              src={selectedUser?.avatarUrl || "/user-avatar.png"}
+              alt={`${
+                selectedUser?.username || selectedUser?.name || "User"
+              } avatar`}
               className="h-9 w-9 rounded-full"
             />
             <div>
               <p className="font-semibold leading-tight">
-                {selectedUser?.name}
+                {selectedUser?.username || selectedUser?.name}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 leading-tight">
                 {selectedUser?.online ? "Online" : "Offline"}
-                {selectedUser?.typing && (
+                {otherTyping && (
                   <span className="ml-2 text-indigo-600 dark:text-indigo-400">
                     • typing…
                   </span>

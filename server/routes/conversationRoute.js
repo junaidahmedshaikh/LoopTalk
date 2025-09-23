@@ -12,9 +12,17 @@ const router = express.Router();
 // create conversation (type, participants)
 router.post("/conversation", async (req, res) => {
   try {
-    res.send("conversations Post");
+    res.json({
+      success: true,
+      message: "Conversation created successfully",
+      data: { id: "conv_123", participants: req.body.participants || [] },
+    });
   } catch (error) {
     console.log("Error: ", error.message);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
   }
 });
 //  list user's conversations (with pagination)

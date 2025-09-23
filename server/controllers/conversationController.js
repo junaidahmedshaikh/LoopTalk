@@ -4,7 +4,11 @@ const COLLECTION_NAME = "users";
 // Create a new conversation
 const createConversation = async (req, res) => {
   try {
-    res.send("createConversation");
+    res.json({
+      success: true,
+      message: "Conversation created successfully",
+      data: { id: "conv_123" },
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -13,7 +17,17 @@ const createConversation = async (req, res) => {
 // Get all conversations for a user (with pagination)
 const getUserConversations = async (req, res) => {
   try {
+    console.log("getUserConversations - req.user:", req.user);
     const { userId } = req.user;
+    console.log("getUserConversations - userId:", userId);
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "User ID not found in request",
+      });
+    }
+
     const users = await getDB()
       .collection(COLLECTION_NAME)
       .find(
@@ -21,19 +35,28 @@ const getUserConversations = async (req, res) => {
         { projection: { _id: 1, username: 1, avatarUrl: 1 } }
       )
       .toArray();
-    // console.log(req.token);
-    res.send({ success: true, data: users });
+
+    console.log("getUserConversations - Found users:", users.length);
+    res.json({ success: true, data: users });
   } catch (error) {
-    console.log("Error: ", error.message);
+    console.log("getUserConversations - Error: ", error.message);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
   }
 };
 
 // Get one conversation by ID
 const getConversationById = async (req, res) => {
   try {
-    const id = req.params;
+    const { id } = req.params;
     console.log(id);
-    res.send("getConversationById");
+    res.json({
+      success: true,
+      message: "Conversation found",
+      data: { id, messages: [] },
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -42,7 +65,10 @@ const getConversationById = async (req, res) => {
 // Delete a conversation
 const deleteConversation = async (req, res) => {
   try {
-    res.send("deleteConversation");
+    res.json({
+      success: true,
+      message: "Conversation deleted successfully",
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

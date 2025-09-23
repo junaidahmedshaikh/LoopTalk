@@ -33,7 +33,9 @@ export default function LoginPage() {
       const data = await result.json();
 
       if (data.message === "Login Successful") {
+        console.log("Login successful, user data:", data.data);
         dispatch(setUser(data.data));
+        console.log("User dispatched to Redux, navigating to home");
         navigate("/"); // This will now show <ChatPage>
       } else {
         console.log("Login Failed:", data);
